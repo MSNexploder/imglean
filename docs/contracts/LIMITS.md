@@ -15,9 +15,10 @@ changing a value requires a limits-version and boundary-test review.
 - 64 KiB retained from each provider diagnostic stream; excess is drained and
   marked truncated.
 - 32,768 pixels per dimension, 64 MiPixels, and 256 MiB decoder output storage.
-- AVIF has an additional 8,192-pixel limit per dimension. Bundled libaom is
-  compiled with the same AV1 decode limits, which also bounds a rectangular
-  AV1 frame to the shared 64-MiPixel ceiling before frame allocation.
+- AVIF has an additional 8,192-pixel limit per dimension. The libavif
+  decoder enforces the edge and area limits on the canvas before assembly.
+  Bundled libaom enforces the same limits on individual AV1 frames before
+  frame allocation.
 - 64 MiB per PNG/WebP chunk or AVIF box, 4,096 chunks, boxes, or JPEG markers, and 16 MiB total
   ancillary payload.
 

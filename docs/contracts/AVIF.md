@@ -4,9 +4,12 @@ ImgLean accepts bounded static AVIF files that libavif can fully decode to
 RGBA. The `.avif` suffix is a path requirement, not format evidence. The
 validator checks complete top-level ISO-BMFF box framing, sizes and counts, an
 `ftyp` brand compatible with `avif`, resource limits, and a complete libavif
-decode. The bundled libaom decoder is compiled with the same 8,192-pixel width
-and height ceilings as the AVIF controller contract so oversized AV1 frames are
-refused before their frame-buffer allocation.
+decode. Before reading any items, the adapter sets libavif’s image dimension
+and area limits to 8,192 pixels per edge and 64 MiPixels. These limits apply
+to assembled grids as well as individual tiles. The adapter checks decoded
+dimensions again before allocating RGBA storage. The bundled libaom decoder
+enforces the same ceiling on individual AV1 frames before frame-buffer
+allocation.
 
 The `avis` brand or a top-level `moov` box refuses image sequences. A top-level
 `uuid` box beginning with the C2PA UUID
@@ -25,7 +28,8 @@ either policy and emit their normal containers. The controller does not verify
 metadata removal, and the unchanged baseline remains eligible.
 
 The checked-in v1 corpus covers a static alpha image, changed dimensions, XMP,
-C2PA, truncation, trailing bytes, and provider reductions. Exact shared limits
+C2PA, truncation, trailing bytes, and provider reductions. A regression test derives an oversized canvas from the valid fixture.
+Exact shared limits
 are in [LIMITS.md](LIMITS.md).
 
 References: [AV1 Image File Format](https://aomediacodec.github.io/av1-avif/),

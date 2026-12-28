@@ -145,6 +145,11 @@ fn main() {
     } else {
         "libaom.a"
     };
+    println!("cargo:rerun-if-changed=native/avif_limits.c");
+    cc::Build::new()
+        .include(sources.join("libavif/include"))
+        .file("native/avif_limits.c")
+        .compile("imglean_avif_limits");
     let avif = cmake::Config::new(sources.join("libavif"))
         .out_dir(output.join("avif"))
         .define("BUILD_SHARED_LIBS", "OFF")
