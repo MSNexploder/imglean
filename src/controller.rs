@@ -1,7 +1,5 @@
 use std::fmt::Write as _;
 use std::io::Write;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc;
 use std::time::Instant;
 
 use crate::artifacts::Artifacts;
@@ -283,43 +281,50 @@ fn process_input(
             }
         })
         .collect::<Vec<_>>();
-    let (scheduled, spawn_failed) = execute_parallel(
-        artifacts.directory(),
-        &source_bytes,
-        runnable,
-        jobs,
-        strategy_timeout,
-        budget.deadline(),
-        execute,
-    );
     let mut failure = None;
     let mut elapsed = false;
-    for (index, result) in scheduled {
-        let Some(result) = result else {
-            elapsed = true;
-            continue;
-        };
-        let strategy = attempts[index].strategy;
-        let outcome = match result {
-            StrategyResult::Candidate(bytes) => match source.validate_candidate(&bytes) {
-                Ok(validated) if validated.encoded_bytes() < output_bytes => {
-                    output_bytes = validated.encoded_bytes();
-                    winner = Some(bytes);
-                    winner_strategy = Some(strategy);
-                    AttemptOutcome::Candidate(validated.encoded_bytes())
+    let deadline = budget.deadline();
+    let directory = artifacts.directory();
+    let scheduling = execute_parallel(
+        runnable,
+        jobs,
+        |strategy| {
+            let remaining = deadline.remaining()?;
+            let mut artifacts = Artifacts::new(directory.to_path_buf());
+            Some(execute(
+                &mut artifacts,
+                &source_bytes,
+                strategy,
+                strategy_timeout.min(remaining),
+            ))
+        },
+        |index, result| {
+            let Some(result) = result else {
+                elapsed = true;
+                return;
+            };
+            let strategy = attempts[index].strategy;
+            let outcome = match result {
+                StrategyResult::Candidate(bytes) => match source.validate_candidate(&bytes) {
+                    Ok(validated) if validated.encoded_bytes() < output_bytes => {
+                        output_bytes = validated.encoded_bytes();
+                        winner = Some(bytes);
+                        winner_strategy = Some(strategy);
+                        AttemptOutcome::Candidate(validated.encoded_bytes())
+                    }
+                    Ok(validated) => AttemptOutcome::Candidate(validated.encoded_bytes()),
+                    Err(reason) => AttemptOutcome::Rejected(reason),
+                },
+                StrategyResult::NoCandidate => AttemptOutcome::NoCandidate,
+                StrategyResult::Warning(message) => AttemptOutcome::Warning(message),
+                StrategyResult::Failure(reason) => {
+                    failure.get_or_insert(reason);
+                    AttemptOutcome::Failed
                 }
-                Ok(validated) => AttemptOutcome::Candidate(validated.encoded_bytes()),
-                Err(reason) => AttemptOutcome::Rejected(reason),
-            },
-            StrategyResult::NoCandidate => AttemptOutcome::NoCandidate,
-            StrategyResult::Warning(message) => AttemptOutcome::Warning(message),
-            StrategyResult::Failure(reason) => {
-                failure.get_or_insert(reason);
-                AttemptOutcome::Failed
-            }
-        };
-        attempts[index].outcome = outcome;
-    }
+            };
+            attempts[index].outcome = outcome;
+        },
+    );
 
     if elapsed || budget.elapsed() {
         return InputOutcome::InvocationFailure {
@@ -327,7 +332,7 @@ fn process_input(
             attempts,
         };
     }
-    if spawn_failed {
+    if scheduling.is_err() {
         return InputOutcome::Failure {
             reason: "cannot create a strategy worker thread",
             attempts,
@@ -412,57 +417,37 @@ impl InvocationDeadline {
 }
 
 fn execute_parallel(
-    artifact_directory: &std::path::Path,
-    source: &[u8],
     runnable: Vec<(usize, Strategy)>,
     jobs: usize,
-    strategy_timeout: std::time::Duration,
-    deadline: InvocationDeadline,
-    execute: &(impl Fn(&mut Artifacts, &[u8], &Strategy, std::time::Duration) -> StrategyResult + Sync),
-) -> (Vec<(usize, Option<StrategyResult>)>, bool) {
-    if runnable.is_empty() {
-        return (Vec::new(), false);
-    }
-    let worker_count = jobs.min(runnable.len());
-    let next = AtomicUsize::new(0);
-    let (sender, receiver) = mpsc::channel();
+    execute: impl Fn(&Strategy) -> Option<StrategyResult> + Sync,
+    mut consume: impl FnMut(usize, Option<StrategyResult>),
+) -> std::io::Result<()> {
+    // A completed worker still occupies its slot until the controller validates
+    // its result in registry order. Only the winner survives that handoff.
+    let execute = &execute;
     std::thread::scope(|scope| {
-        let mut spawn_failed = false;
-        for _ in 0..worker_count {
-            let sender = sender.clone();
-            let next = &next;
-            let runnable = &runnable;
-            let spawned = std::thread::Builder::new().spawn_scoped(scope, move || {
-                loop {
-                    let job = next.fetch_add(1, Ordering::Relaxed);
-                    let Some((registry_index, strategy)) = runnable.get(job) else {
-                        break;
-                    };
-                    let result = if let Some(remaining) = deadline.remaining() {
-                        let mut artifacts = Artifacts::new(artifact_directory.to_path_buf());
-                        Some(execute(
-                            &mut artifacts,
-                            source,
-                            strategy,
-                            strategy_timeout.min(remaining),
-                        ))
-                    } else {
-                        None
-                    };
-                    if sender.send((*registry_index, result)).is_err() {
-                        break;
-                    }
+        let mut pending = std::collections::VecDeque::new();
+        let mut runnable = runnable.into_iter();
+        let mut scheduling = Ok(());
+        loop {
+            while scheduling.is_ok() && pending.len() < jobs {
+                let Some((index, strategy)) = runnable.next() else {
+                    break;
+                };
+                match std::thread::Builder::new().spawn_scoped(scope, move || execute(&strategy)) {
+                    Ok(worker) => pending.push_back((index, worker)),
+                    // Drain already started attempts so their diagnostics survive.
+                    Err(error) => scheduling = Err(error),
                 }
-            });
-            if spawned.is_err() {
-                spawn_failed = true;
-                break;
             }
+            let Some((index, worker)) = pending.pop_front() else {
+                return scheduling;
+            };
+            let result = worker
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+            consume(index, result);
         }
-        drop(sender);
-        let mut results = receiver.into_iter().collect::<Vec<_>>();
-        results.sort_by_key(|(index, _)| *index);
-        (results, spawn_failed)
     })
 }
 
@@ -1459,15 +1444,41 @@ mod tests {
     }
 
     #[test]
-    fn complete_registry_candidate_results_have_a_versioned_memory_bound() {
-        let largest_format_registry = StrategyId::ALL
-            .into_iter()
-            .filter(|strategy| strategy.format() == crate::image::ImageFormat::Png)
-            .count();
-        assert_eq!(
-            crate::limits::MAX_CANDIDATE_BYTES * largest_format_registry as u64,
-            512 * 1024 * 1024
-        );
+    fn completed_results_count_against_the_worker_window_until_consumed() {
+        for jobs in 1..=crate::limits::MAX_STRATEGY_WORKERS {
+            let runnable = StrategyId::ALL
+                .into_iter()
+                .enumerate()
+                .map(|(index, id)| {
+                    (
+                        index,
+                        Strategy {
+                            id,
+                            execution: Execution::Bundled,
+                        },
+                    )
+                })
+                .collect();
+            let outstanding = AtomicUsize::new(0);
+            let mut consumed = 0;
+            execute_parallel(
+                runnable,
+                jobs,
+                |_| {
+                    assert!(outstanding.fetch_add(1, Ordering::SeqCst) < jobs);
+                    Some(StrategyResult::Candidate(vec![42]))
+                },
+                |index, result| {
+                    assert_eq!(index, consumed);
+                    assert!(matches!(result, Some(StrategyResult::Candidate(_))));
+                    consumed += 1;
+                    outstanding.fetch_sub(1, Ordering::SeqCst);
+                },
+            )
+            .unwrap();
+            assert_eq!(consumed, StrategyId::ALL.len());
+            assert_eq!(outstanding.into_inner(), 0);
+        }
     }
 
     struct FailingWriter;

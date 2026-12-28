@@ -505,6 +505,18 @@ fn read_candidate(path: &Path) -> StrategyResult {
 }
 
 fn read_bounded(path: &Path, maximum: u64) -> Result<Vec<u8>, &'static str> {
+    let (file, length) = open_bounded(path, maximum)?;
+    let mut bytes = Vec::with_capacity(length);
+    file.take(maximum + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "cannot read the worker file")?;
+    if bytes.len() as u64 > maximum {
+        return Err("worker file exceeds its byte limit");
+    }
+    Ok(bytes)
+}
+
+fn open_bounded(path: &Path, maximum: u64) -> Result<(File, usize), &'static str> {
     let metadata = fs::symlink_metadata(path).map_err(|error| {
         if error.kind() == io::ErrorKind::NotFound {
             "worker file is missing"
@@ -519,18 +531,24 @@ fn read_bounded(path: &Path, maximum: u64) -> Result<Vec<u8>, &'static str> {
         return Err("worker file exceeds its byte limit");
     }
     let file = File::open(path).map_err(|_| "cannot open the worker file")?;
-    let mut bytes = Vec::with_capacity(usize::try_from(metadata.len()).unwrap_or(0));
-    file.take(maximum + 1)
-        .read_to_end(&mut bytes)
-        .map_err(|_| "cannot read the worker file")?;
-    if bytes.len() as u64 > maximum {
-        return Err("worker file exceeds its byte limit");
-    }
-    Ok(bytes)
+    Ok((file, metadata.len() as usize))
 }
 
 fn private_input_matches(path: &Path, expected: &[u8]) -> bool {
-    read_bounded(path, MAX_SOURCE_BYTES).is_ok_and(|bytes| bytes == expected)
+    let Ok((mut file, length)) = open_bounded(path, MAX_SOURCE_BYTES) else {
+        return false;
+    };
+    if length != expected.len() {
+        return false;
+    }
+    let mut buffer = [0; 8192];
+    for chunk in expected.chunks(buffer.len()) {
+        let actual = &mut buffer[..chunk.len()];
+        if file.read_exact(actual).is_err() || actual != chunk {
+            return false;
+        }
+    }
+    matches!(file.read(&mut buffer[..1]), Ok(0))
 }
 
 fn cleanup_failure_or(
@@ -1233,6 +1251,21 @@ mod tests {
             StrategyResult::NoCandidate
         );
         assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn private_input_comparison_checks_every_chunk_and_length() {
+        let directory = test_directory();
+        let path = directory.join("input");
+        let mut bytes = vec![1; 16_385];
+        fs::write(&path, &bytes).unwrap();
+        assert!(private_input_matches(&path, &bytes));
+        assert!(!private_input_matches(&path, &bytes[..16_384]));
+        bytes[16_384] = 2;
+        assert!(!private_input_matches(&path, &bytes));
+        fs::write(&path, &bytes[..8192]).unwrap();
+        assert!(!private_input_matches(&path, &bytes));
         fs::remove_dir_all(directory).unwrap();
     }
 
