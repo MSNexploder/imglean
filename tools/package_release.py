@@ -218,6 +218,10 @@ def release_manifest(
             "2": "invalid CLI usage",
             "3": "successful processing with optimizer warnings and no check reduction",
             "4": "check found at least one smaller accepted candidate",
+            "129": "interrupted by SIGHUP during processing on Unix",
+            "130": "interrupted by SIGINT during processing on Unix",
+            "131": "interrupted by SIGQUIT during processing on Unix",
+            "143": "interrupted by SIGTERM during processing on Unix",
         },
         "native_sources": json.loads((ROOT / "ci/native-sources.json").read_text()),
         "bundled_providers": {

@@ -322,6 +322,9 @@ pub fn resolve(
 ) -> Result<Vec<RegistryEntry>, DiscoveryError> {
     let mut registry = Vec::with_capacity(StrategyId::ALL.len());
     for id in StrategyId::ALL {
+        if process::interrupted() {
+            return discovery("interrupted");
+        }
         if Instant::now() >= deadline {
             return discovery("invocation elapsed-time limit exceeded");
         }
@@ -346,6 +349,9 @@ pub fn resolve(
             } else {
                 Ok(None)
             };
+            if process::interrupted() {
+                return discovery("interrupted");
+            }
             if Instant::now() >= deadline {
                 return discovery("invocation elapsed-time limit exceeded");
             }
@@ -470,6 +476,9 @@ fn find_compatible_on_path(
     };
     let mut probed = std::collections::HashSet::new();
     for directory in std::env::split_paths(&path) {
+        if process::interrupted() {
+            return discovery("interrupted");
+        }
         if Instant::now() >= deadline {
             return discovery("invocation elapsed-time limit exceeded");
         }

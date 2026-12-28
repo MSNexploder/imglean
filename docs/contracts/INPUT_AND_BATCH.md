@@ -113,6 +113,9 @@ Exit statuses are:
 - `1`: structural, per-input, aggregate-limit, or required standard-output reporting failure; and
 - `2`: invalid CLI usage.
 
+On Unix, SIGINT, SIGTERM, SIGHUP and SIGQUIT during processing cause cleanup
+and exit with 128 plus the signal number (130 for Ctrl-C).
+
 Exit `1` takes precedence over exits `3` and `4` when failures coexist with
 warnings or available reductions.
 

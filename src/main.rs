@@ -25,7 +25,13 @@ fn main() {
     let status = match cli::parse(arguments) {
         Ok(cli::Parsed::Print(message)) => write_message(io::stdout().lock(), message, 0),
         Ok(cli::Parsed::Run(arguments)) => {
-            controller::run(arguments, io::stdout().lock(), io::stderr().lock())
+            #[cfg(unix)]
+            if let Err(error) = process::install_interrupt_handler() {
+                eprintln!("imglean: cannot monitor interrupts: {error}");
+                std::process::exit(1);
+            }
+            let status = controller::run(arguments, io::stdout().lock(), io::stderr().lock());
+            process::interrupt_status().unwrap_or(status)
         }
         Err(error) => {
             let message = format!(

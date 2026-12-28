@@ -76,6 +76,8 @@ discovered and whether optimized output should replace tracked assets.
 Exit statuses are `0` for clean success, `1` for processing failure, `2` for
 invalid usage, `3` for completed work with optimizer warnings, and `4` for a
 reduction found in check mode.
+On Unix, interruption during processing exits with 128 plus the signal number
+(for example, `130` for Ctrl-C and `143` for SIGTERM).
 
 Useful controls include:
 

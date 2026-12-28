@@ -9,6 +9,69 @@ use flate2::write::ZlibEncoder;
 
 static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 
+#[cfg(unix)]
+#[test]
+#[allow(unsafe_code)]
+fn interrupt_stops_private_provider_and_preserves_output() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::os::unix::process::CommandExt;
+    use std::time::{Duration, Instant};
+    for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT] {
+        let directory = TestDirectory::new();
+        let output = directory.create_directory("out");
+        let source = directory.path.join("photo.png");
+        fs::write(&source, compressible_png()).unwrap();
+        fs::write(output.join("photo.png"), b"previous").unwrap();
+        let provider = directory.path.join("optipng");
+        let ready = directory.path.join("ready");
+        fs::write(
+            &provider,
+            r#"#!/bin/sh
+if [ "$1" = "-help" ]; then echo "optipng [options] -strip"; exit 0; fi
+echo $$ > "$READY"
+exec sleep 10
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&provider, fs::Permissions::from_mode(0o700)).unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_imglean"))
+            .process_group(0)
+            .env("READY", &ready)
+            .args(["--provider", "optipng"])
+            .arg(provider)
+            .arg("--output")
+            .arg(&output)
+            .arg(source)
+            .spawn()
+            .unwrap();
+        let start = Instant::now();
+        let pid = loop {
+            if let Ok(pid) = fs::read_to_string(&ready)
+                && let Ok(pid) = pid.trim().parse::<i32>()
+            {
+                break pid;
+            }
+            if start.elapsed() >= Duration::from_secs(5) {
+                let _ = child.kill();
+                let _ = child.wait();
+                panic!("provider failed to start");
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        };
+        // SAFETY: child leads a private, unreaped controller group. Signal zero only queries
+        // whether the provider PID still exists after cleanup.
+        assert_eq!(unsafe { libc::killpg(child.id() as i32, signal) }, 0);
+        assert_eq!(child.wait().unwrap().code(), Some(128 + signal));
+        assert_eq!(unsafe { libc::kill(pid, 0) }, -1);
+        assert_eq!(
+            std::io::Error::last_os_error().raw_os_error(),
+            Some(libc::ESRCH)
+        );
+        assert_eq!(fs::read(output.join("photo.png")).unwrap(), b"previous");
+        assert_eq!(fs::read_dir(output).unwrap().count(), 1);
+    }
+}
+
 #[test]
 fn complete_worker_race_publishes_a_smaller_valid_result() {
     let directory = TestDirectory::new();

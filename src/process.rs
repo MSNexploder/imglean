@@ -9,6 +9,50 @@ use std::time::{Duration, Instant};
 
 use crate::limits::MAX_DIAGNOSTIC_BYTES;
 
+#[cfg(unix)]
+static INTERRUPT: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
+
+#[cfg(unix)]
+#[allow(unsafe_code)]
+pub fn install_interrupt_handler() -> std::io::Result<()> {
+    extern "C" fn interrupt(signal: libc::c_int) {
+        // Only a lock-free atomic store is safe here. Each supervisor owns
+        // termination and reaping of its own still-live process group.
+        INTERRUPT.store(signal, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    // SAFETY: the controller installs this process-lifetime handler before
+    // starting threads. The function has the signal handler ABI and no borrowed state.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = interrupt as *const () as libc::sighandler_t;
+        if libc::sigemptyset(&mut action.sa_mask) != 0
+            || [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGQUIT]
+                .into_iter()
+                .any(|signal| libc::sigaction(signal, &action, std::ptr::null_mut()) != 0)
+        {
+            return Err(std::io::Error::last_os_error());
+        }
+    }
+    Ok(())
+}
+
+pub fn interrupted() -> bool {
+    interrupt_status().is_some()
+}
+
+pub fn interrupt_status() -> Option<i32> {
+    #[cfg(unix)]
+    {
+        let signal = INTERRUPT.load(std::sync::atomic::Ordering::Relaxed);
+        (signal != 0).then_some(128 + signal)
+    }
+    #[cfg(not(unix))]
+    {
+        None
+    }
+}
+
 #[derive(Debug)]
 pub struct ProcessOutput {
     pub status: Option<ExitStatus>,
@@ -35,6 +79,9 @@ pub fn run(mut command: Command, deadline: Instant) -> std::io::Result<ProcessOu
         use std::os::unix::process::CommandExt;
         command.process_group(0);
     }
+    if interrupted() {
+        return Err(std::io::ErrorKind::Interrupted.into());
+    }
     if Instant::now() >= deadline {
         output.timed_out = true;
         return Ok(output);
@@ -48,8 +95,8 @@ pub fn run(mut command: Command, deadline: Instant) -> std::io::Result<ProcessOu
     let mut stderr = child.stderr.take();
     let mut stop = deadline;
     loop {
-        if Instant::now() >= stop {
-            output.timed_out = stop == deadline;
+        if interrupted() || Instant::now() >= stop {
+            output.timed_out = !interrupted() && stop == deadline;
             if output.status.is_none() {
                 terminate(&mut child);
                 output.status = child.wait().ok();

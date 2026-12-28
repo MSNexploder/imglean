@@ -145,6 +145,11 @@ deadline between reads. After child exit both pipes share at most one second
 of the remaining budget. Incomplete diagnostics exclude the candidate. A
 descendant holding a pipe cannot leave a blocked reader thread behind.
 
+On Unix, SIGINT, SIGTERM, SIGHUP and SIGQUIT request cancellation. The controller stops scheduling work,
+terminates active worker and probe groups, reaps their leaders, and exits
+with status 128 plus the signal number after cleanup. Already published outputs remain in place.
+A rename already in progress may finish.
+
 The controller kills and reaps an overdue direct child. On Unix it also
 signals the private process group while the leader is still unreaped. This
 does not cover detached descendants, descendants of an already reaped child,
