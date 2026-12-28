@@ -9,7 +9,7 @@ different encoder implementation where practical.
 ## Selected WebP implementations
 
 `libwebp` uses Google's reference libwebp 1.6.0 through
-`libwebp-sys` 0.14.4. libwebp is the mature reference encoder/decoder and
+`libwebp-sys` 0.14.5. libwebp is the mature reference encoder/decoder and
 supports both lossy and lossless WebP. The strategy uses the advanced API
 because libwebp's simple lossless API does not preserve RGB values beneath full
 transparency by default. It pins `exact = 1`, method 6, lossless preset 9,
@@ -34,7 +34,7 @@ configuration. They add no useful candidate diversity.
 libavif provides the production AVIF container API and explicitly supports
 libaom, rav1e, and SVT-AV1 encoder backends. The private `imglean-codecs::avif` module
 adapts the operations used from libavif-rs 0.14.0 and builds checksum-pinned
-libavif 1.4.2 and libaom 3.15.2. Exact native sources and adapted Rust portions
+libavif 1.4.2 and libaom 3.15.3. Exact native sources and adapted Rust portions
 are recorded separately in the release inventory.
 
 `avif-rav1e` uses ravif 0.13.0 and rav1e 0.8.1. rav1e is an actively

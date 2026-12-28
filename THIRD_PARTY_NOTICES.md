@@ -454,8 +454,8 @@ Used by:
 
 - imglean 0.7.0
 - imgref 1.12.3
-- zune-core 0.5.3
-- zune-jpeg 0.5.15
+- zune-core 0.5.6
+- zune-jpeg 0.5.19
 
 ```text
                                  Apache License
@@ -666,7 +666,7 @@ Used by:
 
 Used by:
 
-- crc32fast 1.5.3
+- crc32fast 1.5.6
 - no_std_io2 0.9.4
 - quick-error 2.0.1
 
@@ -881,13 +881,13 @@ Used by:
 Used by:
 
 - aligned 0.4.3
-- arrayvec 0.7.8
+- arrayvec 0.7.9
 - as-slice 0.2.1
-- autocfg 1.5.1
+- autocfg 1.5.2
 - bitflags 2.13.2
 - bitstream-io 4.10.0
-- bumpalo 3.20.3
-- cc 1.10.0
+- bumpalo 3.20.4
+- cc 1.16.0
 - cfg-if 1.0.5
 - cmake 0.1.58
 - crossbeam-deque 0.8.8
@@ -895,17 +895,17 @@ Used by:
 - crossbeam-utils 0.8.23
 - either 1.19.0
 - equivalent 1.0.3
-- find-msvc-tools 0.1.15
-- flate2 1.1.10
+- find-msvc-tools 0.1.18
+- flate2 1.2.0
 - glob 0.3.4
-- hashbrown 0.17.1
-- indexmap 2.14.2
+- hashbrown 0.17.2
+- indexmap 2.15.0
 - itertools 0.14.0
-- jobserver 0.1.35
-- libdeflate-sys 1.26.1
-- libdeflater 1.26.1
-- libz-sys 1.1.30
-- log 0.4.34
+- jobserver 0.1.36
+- libdeflate-sys 1.27.1
+- libdeflater 1.27.1
+- libz-sys 1.1.33
+- log 0.4.35
 - num-bigint 0.4.8
 - num-derive 0.4.2
 - num-integer 0.1.47
@@ -1126,7 +1126,7 @@ limitations under the License.
 
 Used by:
 
-- getrandom 0.4.3
+- getrandom 0.4.4
 
 ```text
                               Apache License
@@ -1621,25 +1621,25 @@ limitations under the License.
 Used by:
 
 - imglean-codecs 0.1.0
-- anyhow 1.0.104
+- anyhow 1.0.105
 - dunce 1.0.5
 - fdeflate 0.3.7
-- image-webp 0.2.4
-- libc 0.2.191
+- image-webp 0.2.5
+- libc 0.2.192
 - miniz_oxide 0.8.9
 - miniz_oxide 0.9.1
 - paste 1.0.15
 - pastey 0.1.1
-- proc-macro2 1.0.107
+- proc-macro2 1.0.113
 - profiling-procmacros 1.0.18
 - profiling 1.0.18
 - quote 1.0.47
-- rustc-hash 2.1.3
+- rustc-hash 2.1.5
 - shlex 2.0.1
 - syn 2.0.119
-- syn 3.0.9
-- thiserror-impl 2.0.21
-- thiserror 2.0.21
+- syn 3.0.12
+- thiserror-impl 2.0.27
+- thiserror 2.0.27
 - unicode-ident 1.0.27
 
 ```text
@@ -2468,8 +2468,8 @@ SOFTWARE.
 
 Used by:
 
-- libwebp-sys 0.14.4
-- simd_helpers 0.1.0
+- libwebp-sys 0.14.5
+- simd_helpers 0.1.1
 
 ```text
 MIT License
@@ -2529,7 +2529,7 @@ SOFTWARE.
 Used by:
 
 - byteorder-lite 0.1.0
-- memchr 2.8.3
+- memchr 2.8.4
 
 ```text
 The MIT License (MIT)
@@ -2864,7 +2864,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## libdeflate 1.26.1 native code (MIT)
+## libdeflate native code from libdeflate-sys 1.27.1 (MIT)
 
 Used through libdeflate-sys.
 
@@ -2943,7 +2943,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## libwebp 1.6.0 native code from libwebp-sys 0.14.4 (BSD-3-Clause)
+## libwebp 1.6.0 native code from libwebp-sys 0.14.5 (BSD-3-Clause)
 
 Used by bundled libwebp.
 
@@ -3601,7 +3601,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## libaom 3.15.2 native source (BSD-2-Clause AND BSD-3-Clause AND MIT AND ISC)
+## libaom 3.15.3 native source (BSD-2-Clause AND BSD-3-Clause AND MIT AND ISC)
 
 Checksum-pinned build input recorded in ci/native-sources.json.
 
@@ -4046,7 +4046,7 @@ express Statement of Purpose.
     this CC0 or use of the Work.
 ```
 
-## libjpeg-turbo-headers 3.2.0 native source (IJG AND BSD-3-Clause AND Zlib)
+## libjpeg-turbo-headers 3.2.2 native source (IJG AND BSD-3-Clause AND Zlib)
 
 Checksum-pinned build input recorded in ci/native-sources.json.
 
@@ -4559,7 +4559,7 @@ The best short technical introduction to the JPEG compression algorithm is
 (Adjacent articles in that issue discuss MPEG motion picture compression,
 applications of JPEG, and related topics.)  If you don't have the CACM issue
 handy, a PDF file containing a revised version of Wallace's article is
-available at http://www.ijg.org/files/Wallace.JPEG.pdf.  The file (actually
+available at https://www.ijg.org/files/Wallace.JPEG.pdf.  The file (actually
 a preprint for an article that appeared in IEEE Trans. Consumer Electronics)
 omits the sample images that appeared in CACM, but it includes corrections
 and some added material.  Note: the Wallace article is copyright ACM and IEEE,
@@ -4594,17 +4594,17 @@ format.  For the omitted details, we follow the "JFIF" conventions, revision
 Recommendation ITU-T T.871 (05/2011): Information technology - Digital
 compression and coding of continuous-tone still images: JPEG File Interchange
 Format (JFIF).  It is available as a free download in PDF file format from
-https://www.iso.org/standard/54989.html and http://www.itu.int/rec/T-REC-T.871.
-A PDF file of the older JFIF 1.02 specification is available at
-http://www.w3.org/Graphics/JPEG/jfif3.pdf.
+https://www.iso.org/standard/54989.html and
+https://www.itu.int/rec/T-REC-T.871.  A PDF file of the older JFIF 1.02
+specification is available at https://www.w3.org/Graphics/JPEG/jfif3.pdf.
 
 The TIFF 6.0 file format specification can be obtained from
-http://mirrors.ctan.org/graphics/tiff/TIFF6.ps.gz.  The JPEG incorporation
+https://mirrors.ctan.org/graphics/tiff/TIFF6.ps.gz.  The JPEG incorporation
 scheme found in the TIFF 6.0 spec of 3-June-92 has a number of serious
 problems.  IJG does not recommend use of the TIFF 6.0 design (TIFF Compression
 tag 6).  Instead, we recommend the JPEG design proposed by TIFF Technical Note
 #2 (Compression tag 7).  Copies of this Note can be obtained from
-http://www.ijg.org/files/.  It is expected that the next revision
+https://www.ijg.org/files/.  It is expected that the next revision
 of the TIFF spec will replace the 6.0 JPEG design with the Note's design.
 Although IJG's own code does not support TIFF/JPEG, the free libtiff library
 uses our library to implement TIFF/JPEG per the Note.
@@ -4619,7 +4619,7 @@ directory "files".
 
 The JPEG FAQ (Frequently Asked Questions) article is a source of some
 general information about JPEG.  It is available at
-http://www.faqs.org/faqs/jpeg-faq.
+https://www.faqs.org/faqs/jpeg-faq.
 
 
 FILE FORMAT COMPATIBILITY
