@@ -2,7 +2,7 @@ use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::image::ImageFormat;
 use crate::limits::{DEFAULT_STRATEGY_TIMEOUT, PROVIDER_DISCOVERY_TIMEOUT};
@@ -316,9 +316,15 @@ impl DiscoveryError {
     }
 }
 
-pub fn resolve(selection: &Selection) -> Result<Vec<RegistryEntry>, DiscoveryError> {
+pub fn resolve(
+    selection: &Selection,
+    deadline: Instant,
+) -> Result<Vec<RegistryEntry>, DiscoveryError> {
     let mut registry = Vec::with_capacity(StrategyId::ALL.len());
     for id in StrategyId::ALL {
+        if Instant::now() >= deadline {
+            return discovery("invocation elapsed-time limit exceeded");
+        }
         let state = if selection.disabled.contains(&id) {
             RegistryState::Disabled
         } else if id.needs_numeric_quality() && selection.quality == Quality::Lossless {
@@ -332,14 +338,17 @@ pub fn resolve(selection: &Selection) -> Result<Vec<RegistryEntry>, DiscoveryErr
                 .map(|path| path.path.as_path());
             let required = selection.required.contains(&id);
             let discovered = if let (Some(provider), Some(configured)) = (provider, configured) {
-                discover(provider, Some(configured))
+                discover(provider, Some(configured), deadline)
             } else if StrategyId::BUNDLED.contains(&id) {
                 Ok(Some(Execution::Bundled))
             } else if let Some(provider) = provider {
-                discover(provider, None)
+                discover(provider, None, deadline)
             } else {
                 Ok(None)
             };
+            if Instant::now() >= deadline {
+                return discovery("invocation elapsed-time limit exceeded");
+            }
             match discovered {
                 Ok(Some(execution)) => RegistryState::Runnable(execution),
                 Ok(None) if required => {
@@ -373,19 +382,24 @@ pub fn resolve(selection: &Selection) -> Result<Vec<RegistryEntry>, DiscoveryErr
 fn discover(
     provider: ProviderId,
     configured: Option<&Path>,
+    deadline: Instant,
 ) -> Result<Option<Execution>, DiscoveryError> {
     if let Some(path) = configured {
         let path = resolve_executable(path)?;
-        probe(provider, &path)?;
+        probe(provider, &path, deadline)?;
         return Ok(Some(Execution::External { executable: path }));
     }
-    find_compatible_on_path(provider)
+    find_compatible_on_path(provider, deadline)
 }
 
-fn probe(provider: ProviderId, path: &Path) -> Result<(), DiscoveryError> {
+fn probe(provider: ProviderId, path: &Path, deadline: Instant) -> Result<(), DiscoveryError> {
     let mut command = Command::new(path);
     command.arg(provider.probe_argument());
-    let output = process::run(command, PROVIDER_DISCOVERY_TIMEOUT).map_err(|()| {
+    let output = process::run(
+        command,
+        deadline.min(Instant::now() + PROVIDER_DISCOVERY_TIMEOUT),
+    )
+    .map_err(|_| {
         error(&format!(
             "cannot start the {} capability probe",
             provider.as_str()
@@ -441,7 +455,10 @@ fn has_capabilities(provider: ProviderId, text: &str) -> bool {
             }))
 }
 
-fn find_compatible_on_path(provider: ProviderId) -> Result<Option<Execution>, DiscoveryError> {
+fn find_compatible_on_path(
+    provider: ProviderId,
+    deadline: Instant,
+) -> Result<Option<Execution>, DiscoveryError> {
     let Some(path) = std::env::var_os("PATH") else {
         return Ok(None);
     };
@@ -451,11 +468,16 @@ fn find_compatible_on_path(provider: ProviderId) -> Result<Option<Execution>, Di
     } else {
         executable.to_owned()
     };
+    let mut probed = std::collections::HashSet::new();
     for directory in std::env::split_paths(&path) {
+        if Instant::now() >= deadline {
+            return discovery("invocation elapsed-time limit exceeded");
+        }
         let candidate = directory.join(&executable);
         if candidate.is_file()
             && let Ok(resolved) = resolve_executable(&candidate)
-            && probe(provider, &resolved).is_ok()
+            && probed.insert(resolved.clone())
+            && probe(provider, &resolved, deadline).is_ok()
         {
             return Ok(Some(Execution::External {
                 executable: resolved,
@@ -502,6 +524,23 @@ mod tests {
 
     #[cfg(unix)]
     static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
+
+    #[test]
+    fn expired_discovery_deadline_fails_preflight() {
+        assert_eq!(
+            super::resolve(&Selection::default(), Instant::now())
+                .unwrap_err()
+                .message(),
+            "invocation elapsed-time limit exceeded"
+        );
+    }
+
+    fn resolve(selection: &Selection) -> Result<Vec<RegistryEntry>, DiscoveryError> {
+        super::resolve(
+            selection,
+            Instant::now() + crate::limits::INVOCATION_TIMEOUT,
+        )
+    }
 
     #[test]
     fn strategy_ids_are_stable_unique_and_format_specific() {

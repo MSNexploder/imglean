@@ -34,6 +34,38 @@ fn complete_worker_race_publishes_a_smaller_valid_result() {
     assert_eq!(fs::read_dir(&output_directory).unwrap().count(), 1);
 }
 
+#[cfg(unix)]
+#[test]
+fn discovery_probes_an_incompatible_executable_only_once() {
+    use std::os::unix::fs::PermissionsExt;
+    let directory = TestDirectory::new();
+    let source = directory.path.join("photo.png");
+    fs::write(&source, compressible_png()).unwrap();
+    let provider = directory.path.join("pngquant");
+    let log = directory.path.join("probes");
+    fs::write(
+        &provider,
+        r#"#!/bin/sh
+echo probe >> "$PROBE_LOG"
+exit 1
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&provider, fs::Permissions::from_mode(0o700)).unwrap();
+    let result = Command::new(env!("CARGO_BIN_EXE_imglean"))
+        .env("PROBE_LOG", &log)
+        .env(
+            "PATH",
+            std::env::join_paths([&directory.path, &directory.path]).unwrap(),
+        )
+        .args(["--check", "--quality", "80"])
+        .arg(&source)
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(4), "{}", stderr(&result));
+    assert_eq!(fs::read_to_string(log).unwrap(), "probe\n");
+}
+
 #[test]
 fn check_reports_available_reductions_without_publishing() {
     let directory = TestDirectory::new();

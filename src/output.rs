@@ -1,6 +1,7 @@
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
+use std::time::Instant;
 
 use crate::artifacts::Artifacts;
 use crate::image::ValidatedImage;
@@ -13,6 +14,7 @@ pub struct PreparedOutput {
 
 #[derive(Debug, Eq, PartialEq)]
 pub enum OutputError {
+    Deadline,
     BeforePublication(&'static str),
 }
 
@@ -47,7 +49,13 @@ pub fn publish(
     artifacts: &mut Artifacts,
     prepared: PreparedOutput,
     destination: &Path,
+    deadline: Instant,
 ) -> Result<(), OutputError> {
+    // Preparation includes a complete reread and decode. It may have used up
+    // the remaining budget. The tracked file is cleaned by Artifacts on exit.
+    if Instant::now() >= deadline {
+        return Err(OutputError::Deadline);
+    }
     publish_with_ops(artifacts, prepared, destination, &RealPublishOps)
 }
 
@@ -196,8 +204,33 @@ mod tests {
         let prepared = prepare(&mut artifacts, &source, &bytes).unwrap();
         assert!(!destination.exists());
         assert!(prepared.path.exists());
-        publish(&mut artifacts, prepared, &destination).unwrap();
+        publish(
+            &mut artifacts,
+            prepared,
+            &destination,
+            Instant::now() + crate::limits::INVOCATION_TIMEOUT,
+        )
+        .unwrap();
         assert_eq!(fs::read(&destination).unwrap(), bytes);
+        assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn expired_deadline_after_preparation_preserves_destination() {
+        let directory = test_directory();
+        let destination = directory.join("output.png");
+        fs::write(&destination, b"previous").unwrap();
+        let bytes = valid_png();
+        let source = ValidatedImage::validate_source(ImageFormat::Png, &bytes).unwrap();
+        let mut artifacts = Artifacts::new(directory.clone());
+        let prepared = prepare(&mut artifacts, &source, &bytes).unwrap();
+        assert_eq!(
+            publish(&mut artifacts, prepared, &destination, Instant::now()),
+            Err(OutputError::Deadline)
+        );
+        drop(artifacts);
+        assert_eq!(fs::read(destination).unwrap(), b"previous");
         assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
         fs::remove_dir_all(directory).unwrap();
     }
@@ -211,7 +244,13 @@ mod tests {
         let mut artifacts = Artifacts::new(directory.clone());
         let prepared = prepare(&mut artifacts, &source, &bytes).unwrap();
         fs::write(&destination, b"existing").unwrap();
-        publish(&mut artifacts, prepared, &destination).unwrap();
+        publish(
+            &mut artifacts,
+            prepared,
+            &destination,
+            Instant::now() + crate::limits::INVOCATION_TIMEOUT,
+        )
+        .unwrap();
         assert_eq!(fs::read(&destination).unwrap(), bytes);
         assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
         fs::remove_dir_all(directory).unwrap();
@@ -247,7 +286,13 @@ mod tests {
         let source = ValidatedImage::validate_source(ImageFormat::Png, &bytes).unwrap();
         let mut artifacts = Artifacts::new(directory.clone());
         let prepared = prepare(&mut artifacts, &source, &bytes).unwrap();
-        publish(&mut artifacts, prepared, &destination).unwrap();
+        publish(
+            &mut artifacts,
+            prepared,
+            &destination,
+            Instant::now() + crate::limits::INVOCATION_TIMEOUT,
+        )
+        .unwrap();
 
         let output_metadata = fs::metadata(&destination).unwrap();
         let control_metadata = fs::metadata(&control).unwrap();
