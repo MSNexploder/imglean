@@ -1,6 +1,6 @@
 # Version 0.7 Resource Limits
 
-This contract records limits version `v9`. `src/limits.rs` is authoritative;
+This contract records limits version `v10`. `src/limits.rs` is authoritative;
 changing a value requires a limits-version and boundary-test review.
 
 ## Hard byte and structure limits
@@ -24,13 +24,13 @@ changing a value requires a limits-version and boundary-test review.
 
 Reads use inspected lengths or one-byte-over-limit detection. Arithmetic and
 allocations are checked. Inputs run sequentially. Up to the selected worker
-count of provider processes may run for the current input. Completed candidate
-buffers can coexist until all results are restored to registry order. At most
-four strategies apply to one format, so results can retain at most 512 MiB of
-encoded candidate bytes in aggregate, plus the source. Moving one of those
-buffers into the winner does not duplicate it. A registry-coupled test protects
-this effective bound. Provider address spaces remain outside this
-controller-owned byte accounting.
+count of provider processes may run for the current input. A worker slot stays
+occupied until its result has been consumed in registry order. The controller
+holds at most one 128 MiB candidate per slot and one previous winner smaller
+than the 64 MiB source limit. This bounds encoded candidate payloads to
+192, 320, or 448 MiB for one, two, or three jobs, plus the source. Private
+input verification uses an 8 KiB comparison buffer per worker. These figures
+exclude decoder storage, allocation overhead, and provider address spaces.
 
 Check mode changes only the location and lifetime of controller-owned worker
 artifacts: they live in one invocation-owned platform temporary directory and
