@@ -18,9 +18,9 @@
     "license": "BSD-2-Clause AND BSD-3-Clause AND MIT AND ISC", "license_file": "LICENSE"
   },
   {
-    "name": "jpegli", "version": "031a0077f5799a6041004267fc12b956c1f52a20", "path": "jpegli",
-    "url": "https://codeload.github.com/google/jpegli/tar.gz/031a0077f5799a6041004267fc12b956c1f52a20",
-    "sha256": "269b3a75d6b2da2351f7fb2d642043f60f9b6d1bd5839f20c0d7c569be073367",
+    "name": "jpegli", "version": "c7d342c25d3587ac0110c915989ad94f414b6c8d", "path": "jpegli",
+    "url": "https://codeload.github.com/google/jpegli/tar.gz/c7d342c25d3587ac0110c915989ad94f414b6c8d",
+    "sha256": "ba9ffab3d55b75c853c385b01ec1b1537845263267ca3094f3ecc8e86c5d0c32",
     "license": "BSD-3-Clause", "license_file": "LICENSE"
   },
   {

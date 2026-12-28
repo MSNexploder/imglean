@@ -11,6 +11,8 @@ targets = [
 all-features = true
 
 [advisories]
+unmaintained = "all"
+unsound = "all"
 ignore = [
   { id = "RUSTSEC-2024-0436", reason = "rav1e 0.8.1 still requires paste 1.0.15; it is an unmaintained build-time macro dependency with no safe upstream upgrade" },
 ]
