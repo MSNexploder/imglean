@@ -452,7 +452,7 @@ Used by:
 
 Used by:
 
-- imglean 0.7.0
+- imglean 0.7.1
 - imgref 1.12.3
 - zune-core 0.5.6
 - zune-jpeg 0.5.19
