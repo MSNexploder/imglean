@@ -78,7 +78,7 @@ used for all release builds. Each artifact records:
 This record supports audit and reconstruction. Version 0.7 does not promise
 bit-for-bit reproducible binaries.
 
-The development configuration currently pins cargo-deny `0.20.2`, cargo-about
+The development configuration currently pins cargo-deny `0.22.3`, cargo-about
 `0.9.3` with its CLI feature, and cargo-sbom `0.10.0`. Their versions are part
 of the release workflow and change only through a reviewed configuration
 update. The release workflow resolves the configured stable Rust toolchain once

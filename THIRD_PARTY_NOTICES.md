@@ -3634,7 +3634,7 @@ ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## jpegli 031a0077f5799a6041004267fc12b956c1f52a20 native source (BSD-3-Clause)
+## jpegli c7d342c25d3587ac0110c915989ad94f414b6c8d native source (BSD-3-Clause)
 
 Checksum-pinned build input recorded in ci/native-sources.json.
 

@@ -1,4 +1,4 @@
-ARG RUST_IMAGE=rust:1.99.1-trixie
+ARG RUST_IMAGE=rust:1.100.1-trixie
 FROM ${RUST_IMAGE} AS build
 
 RUN apt-get update \
@@ -20,7 +20,7 @@ RUN python3 tools/prepare_native.py \
     && cargo build --locked --release \
     && strip target/release/imglean
 
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:3ee00291cf386ec52a552e6a858d555debd74776eb4bfa53fa3df2cd6677515e
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 
 ARG VERSION=dev
 ARG SOURCE_COMMIT=unknown
