@@ -12,9 +12,9 @@
     "license": "BSD-2-Clause", "license_file": "LICENSE"
   },
   {
-    "name": "libaom", "version": "3.15.2", "path": "libaom",
-    "url": "https://storage.googleapis.com/aom-releases/libaom-3.15.2.tar.gz",
-    "sha256": "67bb54b245f33ed98600e08269e6139986e48114e14042474ddd8885801dfddc",
+    "name": "libaom", "version": "3.15.3", "path": "libaom",
+    "url": "https://storage.googleapis.com/aom-releases/libaom-3.15.3.tar.gz",
+    "sha256": "12c01dc731ed7b5a999e28120b45bf58a002ba3435a4ba2cfbc1e084a27c9c04",
     "license": "BSD-2-Clause AND BSD-3-Clause AND MIT AND ISC", "license_file": "LICENSE"
   },
   {
@@ -30,9 +30,9 @@
     "license": "Apache-2.0", "license_file": "LICENSE"
   },
   {
-    "name": "libjpeg-turbo-headers", "version": "3.2.0", "path": "jpegli/third_party/libjpeg-turbo",
-    "url": "https://codeload.github.com/libjpeg-turbo/libjpeg-turbo/tar.gz/c85e6b905bf237038faa936dab160ebfc5da0344",
-    "sha256": "45209a3f315ed6156dac8d7fa451b8be62d83f2daa5581cb6b94ee9f3f82cf6f",
+    "name": "libjpeg-turbo-headers", "version": "3.2.2", "path": "jpegli/third_party/libjpeg-turbo",
+    "url": "https://codeload.github.com/libjpeg-turbo/libjpeg-turbo/tar.gz/1c00544ba99ec151c3f4aa3c93c099f9079950cc",
+    "sha256": "2ce4c8609bf2a17340b0625a1004a14e5051fc8762a64aac6d14e53cb19d3451",
     "license": "IJG AND BSD-3-Clause AND Zlib", "license_file": "LICENSE.md"
   },
   {

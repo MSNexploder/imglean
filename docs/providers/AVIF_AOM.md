@@ -1,7 +1,7 @@
 # Bundled libavif/libaom Strategy
 
 `avif-aom` is enabled for AVIF only at numeric quality. It uses libavif
-through a focused local adapter with libavif 1.4.2 and libaom 3.15.2 AV1
+through a focused local adapter with libavif 1.4.2 and libaom 3.15.3 AV1
 codec. The strategy pins native quality `Q`, alpha quality 100, speed 6, and one
 thread. Color and alpha tuning stay explicitly SSIM to preserve the previous
 quality mapping.

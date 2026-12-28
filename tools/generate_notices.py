@@ -38,7 +38,7 @@ def main() -> int:
         (
             Path(libdeflate["manifest_path"]).parent / "libdeflate" / "COPYING",
             ROOT / "licenses" / "libdeflate-COPYING",
-            f"libdeflate {libdeflate['version']} native code (MIT)",
+            f"libdeflate native code from libdeflate-sys {libdeflate['version']} (MIT)",
             "Used through libdeflate-sys.",
         ),
         (
