@@ -15,7 +15,8 @@ use crate::worker::{self, StrategyResult};
 pub fn run(arguments: Arguments, stdout: impl Write, stderr: impl Write) -> i32 {
     let quality = arguments.strategies.quality;
     let strip_metadata = arguments.strategies.strip_metadata;
-    let registry = match strategy::resolve(&arguments.strategies) {
+    let deadline = Instant::now() + INVOCATION_TIMEOUT;
+    let registry = match strategy::resolve(&arguments.strategies, deadline) {
         Ok(registry) => registry,
         Err(error) => {
             let mut stderr = stderr;
@@ -35,7 +36,7 @@ pub fn run(arguments: Arguments, stdout: impl Write, stderr: impl Write) -> i32 
         stdout,
         stderr,
         MAX_AGGREGATE_SOURCE_BYTES,
-        INVOCATION_TIMEOUT,
+        deadline,
         registry,
         move |artifacts, source, strategy, timeout| {
             worker::run_strategy(
@@ -55,15 +56,14 @@ fn run_with_strategies(
     mut stdout: impl Write,
     mut stderr: impl Write,
     maximum_aggregate_bytes: u64,
-    invocation_timeout: std::time::Duration,
+    deadline: Instant,
     registry: Vec<RegistryEntry>,
     execute: impl Fn(&mut Artifacts, &[u8], &Strategy, std::time::Duration) -> StrategyResult + Sync,
 ) -> i32 {
     let jobs = arguments.jobs;
     let strategy_timeout = arguments.strategies.timeout;
     let mut budget = InvocationBudget {
-        started: Instant::now(),
-        timeout: invocation_timeout,
+        deadline,
         maximum_aggregate_bytes,
         aggregate_bytes: 0,
     };
@@ -283,13 +283,16 @@ fn process_input(
         .collect::<Vec<_>>();
     let mut failure = None;
     let mut elapsed = false;
-    let deadline = budget.deadline();
+    let deadline = budget.deadline;
     let directory = artifacts.directory();
     let scheduling = execute_parallel(
         runnable,
         jobs,
         |strategy| {
-            let remaining = deadline.remaining()?;
+            let remaining = deadline.checked_duration_since(Instant::now())?;
+            if remaining.is_zero() {
+                return None;
+            }
             let mut artifacts = Artifacts::new(directory.to_path_buf());
             Some(execute(
                 &mut artifacts,
@@ -305,6 +308,10 @@ fn process_input(
             };
             let strategy = attempts[index].strategy;
             let outcome = match result {
+                StrategyResult::Candidate(_) if Instant::now() >= deadline => {
+                    elapsed = true;
+                    AttemptOutcome::Failed
+                }
                 StrategyResult::Candidate(bytes) => match source.validate_candidate(&bytes) {
                     Ok(validated) if validated.encoded_bytes() < output_bytes => {
                         output_bytes = validated.encoded_bytes();
@@ -370,7 +377,13 @@ fn process_input(
         .destination
         .as_deref()
         .expect("write mode preflight assigns a destination");
-    if let Err(error) = output::publish(artifacts, prepared, destination) {
+    if let Err(error) = output::publish(artifacts, prepared, destination, deadline) {
+        if error == OutputError::Deadline {
+            return InputOutcome::InvocationFailure {
+                reason: output_reason(&error),
+                attempts,
+            };
+        }
         return InputOutcome::Failure {
             reason: output_reason(&error),
             attempts,
@@ -385,34 +398,14 @@ fn process_input(
 }
 
 struct InvocationBudget {
-    started: Instant,
-    timeout: std::time::Duration,
+    deadline: Instant,
     maximum_aggregate_bytes: u64,
     aggregate_bytes: u64,
 }
 
 impl InvocationBudget {
     fn elapsed(&self) -> bool {
-        self.started.elapsed() > self.timeout
-    }
-
-    fn deadline(&self) -> InvocationDeadline {
-        InvocationDeadline {
-            started: self.started,
-            timeout: self.timeout,
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-struct InvocationDeadline {
-    started: Instant,
-    timeout: std::time::Duration,
-}
-
-impl InvocationDeadline {
-    fn remaining(self) -> Option<std::time::Duration> {
-        self.timeout.checked_sub(self.started.elapsed())
+        Instant::now() >= self.deadline
     }
 }
 
@@ -510,6 +503,7 @@ fn capture_reason(error: &CaptureError) -> &'static str {
 fn output_reason(error: &OutputError) -> &'static str {
     match error {
         OutputError::BeforePublication(reason) => reason,
+        OutputError::Deadline => "invocation elapsed-time limit exceeded",
     }
 }
 
@@ -747,7 +741,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             test_registry(),
             |_, source, _, _| StrategyResult::Candidate(source.to_vec()),
         );
@@ -775,7 +769,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             vec![
                 RegistryEntry {
                     id: StrategyId::OxipngLibdeflate,
@@ -837,7 +831,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             strategies,
             |_, _, strategy, _| {
                 attempted.lock().unwrap().push(strategy.id);
@@ -925,7 +919,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             registry,
             |_, source, strategy, _| {
                 attempted.lock().unwrap().push(strategy.id);
@@ -994,7 +988,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             registry,
             |_, source, _, _| StrategyResult::Candidate(source.to_vec()),
         );
@@ -1037,7 +1031,7 @@ mod tests {
             Vec::new(),
             Vec::new(),
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             registry,
             |_, _, strategy, _| {
                 let index = StrategyId::ALL
@@ -1090,7 +1084,7 @@ mod tests {
             &mut stdout,
             Vec::new(),
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             registry,
             |_, _, _, _| StrategyResult::Candidate(winner.clone()),
         );
@@ -1112,7 +1106,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             test_registry(),
             |_, _, _, _| panic!("strategy must not run"),
         );
@@ -1140,7 +1134,7 @@ mod tests {
             FailingWriter,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             test_registry(),
             |_, source, _, _| StrategyResult::Candidate(source.to_vec()),
         );
@@ -1166,7 +1160,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             0,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             test_registry(),
             |_, _, _, _| panic!("strategy must not run"),
         );
@@ -1200,7 +1194,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            std::time::Duration::ZERO,
+            Instant::now(),
             test_registry(),
             |_, _, _, _| panic!("strategy must not run"),
         );
@@ -1239,7 +1233,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            std::time::Duration::from_secs(1),
+            Instant::now() + std::time::Duration::from_secs(1),
             strategies,
             |_, source, _, timeout| {
                 attempts.fetch_add(1, Ordering::Relaxed);
@@ -1281,7 +1275,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             test_registry(),
             |_, _, _, _| StrategyResult::Candidate(larger.clone()),
         );
@@ -1306,7 +1300,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             test_registry(),
             |_, _, _, _| StrategyResult::Warning("injected provider failure".to_owned()),
         );
@@ -1345,7 +1339,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             strategies,
             |_, _, strategy, _| match strategy.id {
                 StrategyId::OxipngLibdeflate => {
@@ -1397,7 +1391,7 @@ mod tests {
             &mut stdout,
             &mut stderr,
             MAX_AGGREGATE_SOURCE_BYTES,
-            INVOCATION_TIMEOUT,
+            Instant::now() + INVOCATION_TIMEOUT,
             strategies,
             |_, _, strategy, _| match strategy.id {
                 StrategyId::OxipngLibdeflate => StrategyResult::NoCandidate,

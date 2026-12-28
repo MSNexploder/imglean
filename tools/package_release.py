@@ -458,7 +458,7 @@ def release_manifest(
                 "oxipng_internal_minimum": 1,
             },
         },
-        "limits_version": "v10",
+        "limits_version": "v11",
         "build_environment": {
             "platform": platform.platform(),
             "packager": f"Python {platform.python_version()}",

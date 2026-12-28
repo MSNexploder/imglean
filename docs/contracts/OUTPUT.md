@@ -35,6 +35,10 @@ inside the canonical output directory. The controller creates a unique internal
 file there with create-new semantics, writes the complete selected bytes, and
 independently validates the completed file.
 
+After verifying the completed file, the controller checks the invocation
+deadline again. Expiry prevents rename and leaves the internal file tracked
+for cleanup. A rename already in progress may complete after the deadline.
+
 Publication renames that internal file to the requested destination. Because
 both paths are in the same directory, publication does not cross filesystems.
 The operation creates an absent destination or replaces the entry occupying the

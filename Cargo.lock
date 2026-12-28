@@ -337,6 +337,7 @@ dependencies = [
  "flate2",
  "image-webp",
  "imglean-codecs",
+ "libc",
  "oxipng",
  "png",
  "same-file",

@@ -30,5 +30,8 @@ png = { version = "=0.18.1", default-features = false }
 same-file = "=1.0.6"
 zune-jpeg = { version = "=0.5.19", default-features = false, features = ["log", "std"] }
 
+[target.'cfg(unix)'.dependencies]
+libc = "=0.2.192"
+
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "=0.61.2", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "=0.61.2", features = ["Win32_Storage_FileSystem", "Win32_System_Pipes"] }

@@ -49,6 +49,7 @@ pub fn run_strategy(
     strip_metadata: bool,
     strategy_timeout: Duration,
 ) -> StrategyResult {
+    let deadline = std::time::Instant::now() + strategy_timeout;
     let maximum_live_bytes = (source.len() as u64)
         .checked_mul(2)
         .and_then(|bytes| bytes.checked_add(MAX_CANDIDATE_BYTES));
@@ -104,9 +105,9 @@ pub fn run_strategy(
             );
         }
     };
-    let output = match process::run(command, strategy_timeout) {
+    let output = match process::run(command, deadline) {
         Ok(output) => output,
-        Err(()) => {
+        Err(_) => {
             return cleanup_failure_or(
                 artifacts,
                 &[&private_input, &candidate_path],
@@ -120,7 +121,9 @@ pub fn run_strategy(
     } else if output.timed_out {
         StrategyResult::Warning("worker timeout exceeded".to_owned())
     } else if output.stderr.truncated || output.stdout.truncated {
-        StrategyResult::Warning("worker diagnostics exceeded the byte limit".to_owned())
+        StrategyResult::Warning(
+            "worker diagnostics were incomplete or exceeded the byte limit".to_owned(),
+        )
     } else if strategy.id == StrategyId::Pngquant
         && output
             .status

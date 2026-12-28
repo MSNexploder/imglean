@@ -1,6 +1,6 @@
 # Version 0.7 Resource Limits
 
-This contract records limits version `v10`. `src/limits.rs` is authoritative;
+This contract records limits version `v11`. `src/limits.rs` is authoritative;
 changing a value requires a limits-version and boundary-test review.
 
 ## Hard byte and structure limits
@@ -39,15 +39,17 @@ remain subject to the same per-worker and aggregate bounds.
 ## Elapsed-time limits
 
 - PNG, JPEG, WebP, or AVIF validation: 5 seconds, checked around bounded parse/decode stages.
-- External-provider discovery probe: 2 seconds.
+- External-provider discovery probe: 2 seconds or the remaining invocation
+  time, whichever is shorter.
 - Strategy-worker controller deadline: configurable from 6 through 600 seconds
   with `--timeout SECONDS`; default 60 seconds, capped by the remaining
   invocation time when each worker starts.
 - OxiPNG's configured internal timeout: five seconds less than the effective
   strategy-worker deadline with a one-second floor; default 55 seconds.
-- Complete invocation: 15 minutes, checked before each input, before scheduling
-  the strategy pool, before each queued strategy begins, and before publication
-  or a check-mode result decision.
+- Complete invocation: 15 minutes, starting before provider discovery. The
+  controller checks the deadline during discovery, before each input, before
+  scheduling and validating results, before each queued strategy starts, at
+  the check-mode decision, and after output verification before rename.
 
 These are provider-configured or monitored deadlines, not real-time guarantees.
 A blocking system call, scheduler delay, termination, or one bounded operation

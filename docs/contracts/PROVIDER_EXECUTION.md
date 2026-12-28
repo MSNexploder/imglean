@@ -109,15 +109,17 @@ memory limit.
 through 600 seconds and defaults to 60. Each worker receives the smaller of that
 setting and the invocation time remaining when it starts. OxiPNG's internal
 timeout is five seconds shorter than its effective controller deadline, with a
-one-second floor for workers starting near the invocation deadline. Provider
-discovery and image validation retain separate fixed limits.
+one-second floor for workers starting near the invocation deadline. The worker
+budget includes preparing its private input and draining diagnostics. Each
+probe has a two-second cap within the remaining invocation time.
 
 ## Capability-based discovery
 
 Preflight uses a configured executable as an override when present. Without an
 override, bundled strategies need no discovery and pngquant searches for
 `pngquant` (or `pngquant.exe`) on `PATH`. An external path is canonicalized and
-probed once under the discovery deadline.
+probed once under the discovery deadline. Duplicate canonical pngquant paths
+are skipped even when their first probe fails.
 
 The libwebp override probes `cwebp -longhelp` for lossless, exact, metadata,
 method, and alpha-quality controls. Each probe otherwise requires bounded execution plus provider-specific CLI identity and
@@ -138,10 +140,16 @@ software.
 
 ## Supervision and results
 
-Provider output streams are drained concurrently and bounded independently.
-The controller kills and reaps an overdue process, cleans only current-run
-private artifacts, and restores results to registry order before validation and
-selection.
+The supervisor alternates bounded reads of both output pipes and checks the
+deadline between reads. After child exit both pipes share at most one second
+of the remaining budget. Incomplete diagnostics exclude the candidate. A
+descendant holding a pipe cannot leave a blocked reader thread behind.
+
+The controller kills and reaps an overdue direct child. On Unix it also
+signals the private process group while the leader is still unreaped. This
+does not cover detached descendants, descendants of an already reaped child,
+or Windows descendants. The controller cleans only current-run private
+artifacts and consumes results in registry order.
 
 Start failure, nonzero exit, timeout, excessive diagnostics, unreadable or
 oversized output, or candidate rejection warns and excludes that candidate.
