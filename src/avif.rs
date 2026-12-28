@@ -6,6 +6,12 @@ use crate::limits::{
     MAX_PIXELS, MAX_RECONSTRUCTED_BYTES, MAX_SOURCE_BYTES, VALIDATION_TIMEOUT,
 };
 
+const _: () = {
+    assert!(MAX_AVIF_DIMENSION == imglean_codecs::avif::MAX_DIMENSION);
+    assert!(MAX_AVIF_DIMENSION as u64 * MAX_AVIF_DIMENSION as u64 == MAX_PIXELS);
+    assert!(MAX_PIXELS * 4 == MAX_RECONSTRUCTED_BYTES as u64);
+};
+
 const C2PA_UUID: &[u8; 16] = &[
     0xd8, 0xfe, 0xc3, 0xd6, 0x1b, 0x0e, 0x48, 0x3c, 0x92, 0x97, 0x58, 0x28, 0x87, 0x7e, 0xc4, 0x81,
 ];
@@ -222,6 +228,18 @@ mod tests {
             .message(),
             "candidate changes AVIF dimensions"
         );
+    }
+
+    #[test]
+    fn rejects_oversized_canvas_for_sources_and_candidates() {
+        let source = validate_source(BASELINE).unwrap();
+        let mut bytes = BASELINE.to_vec();
+        // Skip the ispe box type and full-box version/flags to reach the width.
+        let width = bytes.windows(4).position(|name| name == b"ispe").unwrap() + 8;
+        bytes[width..width + 4].copy_from_slice(&(MAX_AVIF_DIMENSION + 1).to_be_bytes());
+        assert!(imglean_codecs::avif::decode_rgb(&bytes).is_err());
+        assert!(validate_source(&bytes).is_err());
+        assert!(validate_candidate(&source, &bytes).is_err());
     }
 
     #[test]
