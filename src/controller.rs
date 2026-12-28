@@ -118,6 +118,9 @@ fn run_with_strategies(
     let mut stopped = false;
 
     for input in &mut batch.inputs {
+        if let Some(status) = crate::process::interrupt_status() {
+            return status;
+        }
         if budget.elapsed() {
             write_stderr(
                 &mut stderr,
@@ -136,6 +139,9 @@ fn run_with_strategies(
             strategy_timeout,
             &execute,
         );
+        if let Some(status) = crate::process::interrupt_status() {
+            return status;
+        }
         let mut stop_after_reporting = false;
         let result_line = match outcome {
             InputOutcome::Success {
@@ -289,6 +295,9 @@ fn process_input(
         runnable,
         jobs,
         |strategy| {
+            if crate::process::interrupted() {
+                return None;
+            }
             let remaining = deadline.checked_duration_since(Instant::now())?;
             if remaining.is_zero() {
                 return None;
@@ -308,7 +317,9 @@ fn process_input(
             };
             let strategy = attempts[index].strategy;
             let outcome = match result {
-                StrategyResult::Candidate(_) if Instant::now() >= deadline => {
+                StrategyResult::Candidate(_)
+                    if crate::process::interrupted() || Instant::now() >= deadline =>
+                {
                     elapsed = true;
                     AttemptOutcome::Failed
                 }
@@ -405,7 +416,7 @@ struct InvocationBudget {
 
 impl InvocationBudget {
     fn elapsed(&self) -> bool {
-        Instant::now() >= self.deadline
+        crate::process::interrupted() || Instant::now() >= self.deadline
     }
 }
 

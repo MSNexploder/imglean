@@ -53,7 +53,7 @@ pub fn publish(
 ) -> Result<(), OutputError> {
     // Preparation includes a complete reread and decode. It may have used up
     // the remaining budget. The tracked file is cleaned by Artifacts on exit.
-    if Instant::now() >= deadline {
+    if crate::process::interrupted() || Instant::now() >= deadline {
         return Err(OutputError::Deadline);
     }
     publish_with_ops(artifacts, prepared, destination, &RealPublishOps)
