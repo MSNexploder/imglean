@@ -196,6 +196,13 @@ must define a fine-grained
 `MSNexploder/homebrew-tap`. The GitHub release remains the authoritative binary
 and checksum source.
 
+The temporary macOS runners trust only the generated ImgLean formula from
+the local tap before auditing it. If Homebrew fails after publication, run
+`Release artifacts` with `homebrew_tag` set to the public tag (for example
+`v0.7.1`). This downloads the public macOS checksums and repeats both formula
+checks and tap publication without rebuilding or republishing the release.
+Leave the input empty for normal non-publishing qualification.
+
 `tools/package_release.py` refuses a dirty source tree for normal packaging. It
 also accepts only the five declared version 0.7 targets, requires the declared
 target to equal the native Rust host, enforces the target runtime contract
